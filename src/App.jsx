@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Download, List, Loader2, LocateFixed, MapPin, Moon, MoreVertical, Navigation, Plus, Search, Star, Sun, Upload, X } from 'lucide-react';
+import { AlertTriangle, Download, List, Loader2, LocateFixed, LocateOff, MapPin, Moon, Navigation, Plus, Search, Star, Sun, Upload, X } from 'lucide-react';
 import { CONFIG } from './config';
 import MapView from './components/MapView';
 import RestroomSheet from './components/RestroomSheet';
@@ -25,6 +25,7 @@ const strip = ({ dist, ...p }) => p; // `dist` is derived, never persisted
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem('crfinder.theme') !== 'light');
   const [pos, setPos] = useState(null);
+  const [locOn, setLocOn] = useState(() => localStorage.getItem('crfinder.loc') !== 'off');
   const [dev, setDev] = useState(false);
   const [geoErr, setGeoErr] = useState(null);
   const [custom, setCustom] = useState([]);
@@ -35,7 +36,6 @@ export default function App() {
   const [form, setForm] = useState(null);
   const [picking, setPicking] = useState(null);
   const [showList, setShowList] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [scanPos, setScanPos] = useState(null);
   const [mapCenter, setMapCenter] = useState(null);
   const [fly, setFly] = useState(null);
@@ -79,9 +79,20 @@ export default function App() {
     return () => { alive = false; clearTimeout(maxTimer); clearTimeout(minTimer); };
   }, []);
 
-  // Live GPS (paused in Dev Mode so tapping the map can move you around)
+  useEffect(() => {
+    localStorage.setItem('crfinder.loc', locOn ? 'on' : 'off');
+  }, [locOn]);
+
+  // Live GPS (paused when location sharing is off or in Dev Mode so tapping the map can move you around)
   useEffect(() => {
     if (dev) return;
+    if (!locOn) {
+      setGeoErr(null);
+      setPos(null);
+      setScanPos((s) => s || DEFAULT_POS);
+      firstFix.current = true;
+      return;
+    }
     if (!navigator.geolocation) { setGeoErr('GPS is not supported on this device'); setPos((p) => p || DEFAULT_POS); return; }
     const id = navigator.geolocation.watchPosition(
       ({ coords }) => {
@@ -93,7 +104,7 @@ export default function App() {
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [dev]);
+  }, [dev, locOn]);
 
   // Update scan target when GPS enters a new grid cell
   const posCell = pos ? cellKey(pos) : null;
@@ -136,6 +147,7 @@ export default function App() {
   const select = (p) => { setSelId(p.id); setFly({ lat: p.lat, lng: p.lng, offset: true, k: Date.now() }); };
 
   const nearest = () => {
+    if (!pos) return flash(locOn ? 'Waiting for your location...' : 'Turn on Location sharing to find the nearest CR.');
     const pool = shown.filter((p) => p.dist != null).sort((a, b) => a.dist - b.dist);
     const best = pool.find((p) => p.source !== 'pitstop') || pool[0]; // real CRs first, pit stops as fallback
     if (!best) return flash(scan.busy ? 'Still scanning this area...' : 'No matching CRs nearby. Try All CRs or Include Gas Stations & Malls.');
@@ -143,8 +155,14 @@ export default function App() {
   };
 
   const dropPin = () => {
-    if (!pos) return flash('Waiting for your location...');
-    setForm({ pin: blankPin({ lat: pos.lat, lng: pos.lng }), isNew: true });
+    const at = pos || mapCenter || DEFAULT_POS;
+    setForm({ pin: blankPin({ lat: at.lat, lng: at.lng }), isNew: true });
+  };
+
+  const toggleLocation = () => {
+    const next = !locOn;
+    setLocOn(next);
+    flash(next ? 'Location sharing turned on.' : 'Location sharing turned off.');
   };
 
   const save = async (d) => {
@@ -174,7 +192,7 @@ export default function App() {
   };
 
   const startWalk = async (pin) => {
-    if (!pos) return flash('Waiting for your location...');
+    if (!pos) return flash(locOn ? 'Waiting for your location...' : 'Turn on Location sharing to start walking directions.');
     if (nav?.pin.id === pin.id && nav.route) {
       setSelId(null);
       setFitBounds({ points: [[pos.lat, pos.lng], ...nav.route.coords], k: Date.now() });
@@ -239,14 +257,12 @@ export default function App() {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'flushr-pins.json' });
     a.click();
     URL.revokeObjectURL(a.href);
-    setMenu(false);
     flash('Exported saved pins.');
   };
 
   const doImport = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    setMenu(false);
     if (!file) return;
     try {
       const res = await importPins(await file.text());
@@ -268,38 +284,41 @@ export default function App() {
           onSelect={(p) => { setShowList(false); select(p); }}
           onTap={setPos}
           onPick={(p) => { setForm({ pin: { ...picking.pin, lat: p.lat, lng: p.lng }, isNew: picking.isNew }); setPicking(null); }}
-          onBlank={() => { setSelId(null); setMenu(false); }}
+          onBlank={() => { setSelId(null); }}
           onMoveEnd={setMapCenter}
         />
       </div>
 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 space-y-2 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2">
-          <h1 className="glass pointer-events-auto rounded-full px-3.5 py-2 text-sm font-extrabold tracking-tight">{CONFIG.appName}</h1>
-          {scan.busy && <Loader2 size={18} className="animate-spin text-accent" />}
-          <div className="flex-1" />
-          {import.meta.env.DEV && (
-            <button onClick={() => setDev((d) => !d)} aria-pressed={dev} className={`chip pointer-events-auto text-xs ${dev ? 'chip-on' : ''}`}>Dev Mode: Tap Map to Move</button>
-          )}
-          <div className="relative pointer-events-auto">
-            <button onClick={() => setMenu((m) => !m)} aria-label="Backup and options" className="chip !px-2.5">
-              <MoreVertical size={16} />
-            </button>
-            {menu && (
-              <div className="glass absolute right-0 mt-2 w-48 rounded-2xl p-1.5 text-sm shadow-2xl">
-                <button onClick={doExport} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10">
-                  <Download size={15} />Export pins (JSON)
-                </button>
-                <button onClick={() => fileRef.current?.click()} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10">
-                  <Upload size={15} />Import pins (JSON)
-                </button>
-              </div>
-            )}
-            <input ref={fileRef} type="file" accept=".json,application/json" onChange={doImport} className="hidden" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h1 className="glass pointer-events-auto rounded-full px-3.5 py-2 text-sm font-extrabold tracking-tight">{CONFIG.appName}</h1>
+            {scan.busy && <Loader2 size={18} className="animate-spin text-accent" />}
           </div>
-          <button onClick={() => setDark((d) => !d)} aria-label="Toggle light and dark mode" className="chip pointer-events-auto !px-2.5">
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {import.meta.env.DEV && (
+              <button onClick={() => setDev((d) => !d)} aria-pressed={dev} className={`chip pointer-events-auto text-xs ${dev ? 'chip-on' : ''}`}>Dev Mode: Tap Map to Move</button>
+            )}
+            <button onClick={doExport} aria-label="Export pins (JSON)" className="chip pointer-events-auto inline-flex items-center gap-1.5 !px-3 !py-2 text-xs font-semibold">
+              <Download size={14} />Export
+            </button>
+            <button onClick={() => fileRef.current?.click()} aria-label="Import pins (JSON)" className="chip pointer-events-auto inline-flex items-center gap-1.5 !px-3 !py-2 text-xs font-semibold">
+              <Upload size={14} />Import
+            </button>
+            <input ref={fileRef} type="file" accept=".json,application/json" onChange={doImport} className="hidden" />
+            <button
+              onClick={toggleLocation}
+              aria-pressed={locOn}
+              aria-label={locOn ? 'Turn off location sharing' : 'Turn on location sharing'}
+              className={`chip pointer-events-auto inline-flex items-center gap-1.5 !px-3 !py-2 text-xs font-semibold ${locOn ? 'chip-on' : ''}`}
+            >
+              {locOn ? <LocateFixed size={14} /> : <LocateOff size={14} />}
+              {locOn ? 'Location On' : 'Location Off'}
+            </button>
+            <button onClick={() => setDark((d) => !d)} aria-label="Toggle light and dark mode" className="chip pointer-events-auto !px-2.5 !py-2">
+              {dark ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </div>
         </div>
 
         {!nav && (
@@ -353,8 +372,16 @@ export default function App() {
 
       {!selPin && !form && !picking && !showList && !nav && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-2.5 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <button onClick={() => pos && setFly({ ...pos, zoom: 17, k: Date.now() })} aria-label="Centre on my location" className="glass pointer-events-auto grid h-14 w-14 shrink-0 place-items-center rounded-full">
-            <LocateFixed size={22} />
+          <button
+            onClick={() => {
+              if (!locOn) toggleLocation();
+              else if (pos) setFly({ ...pos, zoom: 17, k: Date.now() });
+              else flash('Waiting for your location...');
+            }}
+            aria-label={locOn ? 'Centre on my location' : 'Turn on location sharing'}
+            className="glass pointer-events-auto grid h-14 w-14 shrink-0 place-items-center rounded-full"
+          >
+            {locOn ? <LocateFixed size={22} /> : <LocateOff size={22} className="opacity-60" />}
           </button>
           <button onClick={() => setShowList(true)} aria-label="Show nearby list" className="glass pointer-events-auto grid h-14 w-14 shrink-0 place-items-center rounded-full">
             <List size={22} />
