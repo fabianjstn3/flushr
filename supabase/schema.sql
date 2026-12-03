@@ -26,6 +26,9 @@ create index if not exists pins_lat_lng_idx on public.pins (lat, lng);
 
 alter table public.pins enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.pins to anon, authenticated;
+
 -- Prototype / friends-only policy: anyone with the anon key can read and write.
 -- Before launching publicly, replace this with auth-scoped policies below.
 create policy "Public read/write"

@@ -22,15 +22,26 @@ const Seg = ({ value, onChange, opts }) => (
 
 export default function PinForm({ pin, isNew, onSave, onPickLocation, onClose }) {
   const [f, setF] = useState(pin);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(null);
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
   const toggle = (x) => set('extras')(f.extras.includes(x) ? f.extras.filter((e) => e !== x) : [...f.extras, x]);
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const d = { ...f, name: f.name.trim() || 'Unnamed CR' };
     if (d.bidetStatus === 'no') d.bidetType = 'none';
     else if (d.bidetStatus === 'unknown') d.bidetType = 'unknown';
     else if (d.bidetType === 'none') d.bidetType = 'unknown';
-    onSave(d);
+    setSaving(true);
+    setErr(null);
+    try {
+      await onSave(d);
+    } catch (e) {
+      setErr(e?.message || 'Could not save pin. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -75,8 +86,14 @@ export default function PinForm({ pin, isNew, onSave, onPickLocation, onClose })
         </Field>
         <Field t="Personal note"><input className="inp" value={f.personalNote} onChange={(e) => set('personalNote')(e.target.value)} placeholder="Something to leave for her" /></Field>
 
-        <button onClick={save} className="mt-5 w-full rounded-2xl bg-accent py-4 text-base font-extrabold text-slate-950 active:scale-95">
-          {isNew ? 'Drop Pin' : 'Save Details'}
+        {err && (
+          <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-300">
+            {err}
+          </p>
+        )}
+
+        <button onClick={save} disabled={saving} className="mt-5 w-full rounded-2xl bg-accent py-4 text-base font-extrabold text-slate-950 active:scale-95 disabled:opacity-60">
+          {saving ? 'Saving...' : isNew ? 'Drop Pin' : 'Save Details'}
         </button>
       </div>
     </div>

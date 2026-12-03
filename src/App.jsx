@@ -138,10 +138,14 @@ export default function App() {
 
   const remove = async () => {
     if (!window.confirm('Delete this pin?')) return;
-    await deletePin(selPin.id);
-    setCustom(await getPins());
-    if (nav?.pin.id === selPin.id) stopWalk();
-    setSelId(null);
+    try {
+      await deletePin(selPin.id);
+      setCustom(await getPins());
+      if (nav?.pin.id === selPin.id) stopWalk();
+      setSelId(null);
+    } catch (e) {
+      flash(e?.message || 'Could not delete pin.');
+    }
   };
 
   const stopWalk = () => {
@@ -325,7 +329,7 @@ export default function App() {
         </div>
       )}
 
-      {toast && <div className="glass absolute inset-x-6 bottom-28 z-30 rounded-2xl p-3 text-center text-sm">{toast}</div>}
+      {toast && <div className="glass absolute inset-x-6 bottom-28 z-50 rounded-2xl p-3 text-center text-sm">{toast}</div>}
 
       {!selPin && !form && !picking && !showList && !nav && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-2.5 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
