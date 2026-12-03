@@ -31,6 +31,7 @@ grant select, insert, update, delete on table public.pins to anon, authenticated
 
 -- Prototype / friends-only policy: anyone with the anon key can read and write.
 -- Before launching publicly, replace this with auth-scoped policies below.
+drop policy if exists "Public read/write" on public.pins;
 create policy "Public read/write"
   on public.pins
   for all
