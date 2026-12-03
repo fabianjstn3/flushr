@@ -19,7 +19,11 @@ const manifest = () =>
 const brand = () => ({
   name: 'cr-brand',
   transformIndexHtml: (html) =>
-    html.replaceAll('__APP_NAME__', CONFIG.appName).replaceAll('__THEME__', CONFIG.theme.darkBg),
+    html
+      .replaceAll('__APP_NAME__', CONFIG.appName)
+      .replaceAll('__THEME__', CONFIG.theme.darkBg)
+      .replaceAll('__LIGHT_BG__', CONFIG.theme.lightBg)
+      .replaceAll('__ACCENT__', CONFIG.theme.accent),
   configureServer(server) {
     server.middlewares.use('/manifest.webmanifest', (_, res) => {
       res.setHeader('Content-Type', 'application/manifest+json');

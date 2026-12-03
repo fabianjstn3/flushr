@@ -57,7 +57,27 @@ export default function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? CONFIG.theme.darkBg : CONFIG.theme.lightBg);
   }, [dark]);
 
-  useEffect(() => { getPins().then(setCustom); }, []);
+  useEffect(() => {
+    let alive = true;
+    let minTimer;
+    const hideLoader = () => {
+      clearTimeout(maxTimer);
+      const el = document.getElementById('app-loader');
+      if (!el || el.dataset.hiding) return;
+      el.dataset.hiding = '1';
+      el.classList.add('is-hidden');
+      setTimeout(() => el.remove(), 340);
+    };
+    const maxTimer = setTimeout(hideLoader, 1500);
+    getPins()
+      .then((pins) => { if (alive) setCustom(pins); })
+      .finally(() => {
+        if (!alive) return;
+        const wait = Math.max(0, 450 - performance.now());
+        minTimer = setTimeout(() => { if (alive) hideLoader(); }, wait);
+      });
+    return () => { alive = false; clearTimeout(maxTimer); clearTimeout(minTimer); };
+  }, []);
 
   // Live GPS (paused in Dev Mode so tapping the map can move you around)
   useEffect(() => {
