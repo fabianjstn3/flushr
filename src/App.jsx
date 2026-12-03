@@ -34,6 +34,9 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   const [selId, setSelId] = useState(null);
   const [form, setForm] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState(null);
   const [picking, setPicking] = useState(null);
   const [showList, setShowList] = useState(false);
   const [scanPos, setScanPos] = useState(null);
@@ -174,15 +177,25 @@ export default function App() {
     setForm(null);
   };
 
-  const remove = async () => {
-    if (!window.confirm('Delete this pin?')) return;
+  const remove = () => {
+    setDeleteTarget(selPin);
+    setDeleteErr(null);
+  };
+
+  const confirmRemove = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteErr(null);
     try {
-      await deletePin(selPin.id);
+      await deletePin(deleteTarget.id);
       setCustom(await getPins());
-      if (nav?.pin.id === selPin.id) stopWalk();
+      if (nav?.pin.id === deleteTarget.id) stopWalk();
       setSelId(null);
+      setDeleteTarget(null);
     } catch (e) {
-      flash(e?.message || 'Could not delete pin.');
+      setDeleteErr(e?.message || 'Could not delete pin. Please try again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -369,6 +382,46 @@ export default function App() {
       )}
 
       {toast && <div className="glass absolute inset-x-6 bottom-28 z-50 rounded-2xl p-3 text-center text-sm">{toast}</div>}
+
+      {deleteTarget && (
+        <div
+          className="absolute inset-0 z-[60] flex items-center justify-center bg-black/50 p-5"
+          onClick={() => { if (!deleting) setDeleteTarget(null); }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-pin-title"
+            aria-describedby="delete-pin-description"
+            className="glass w-full max-w-sm rounded-3xl p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="delete-pin-title" className="text-lg font-extrabold">Delete pinned CR?</h2>
+            <p id="delete-pin-description" className="mt-2 text-sm opacity-75">
+              Delete <span className="font-bold opacity-100">{deleteTarget.name}</span>? This can’t be undone.
+            </p>
+            {deleteErr && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{deleteErr}</p>}
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="opt"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmRemove}
+                className="opt !border-transparent !bg-red-600 !text-white disabled:opacity-60"
+              >
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {!selPin && !form && !picking && !showList && !nav && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-2.5 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
