@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  #root { height: 100dvh; overflow: hidden; }
+  body { @apply bg-paper text-slate-900 antialiased dark:bg-ink dark:text-slate-100; }
+  :is(button, a, input):focus-visible { outline: 2px solid theme('colors.accent'); outline-offset: 2px; }
+}
+
+@layer components {
+  .glass { @apply border border-black/5 bg-white/90 shadow-xl backdrop-blur-md dark:border-white/10 dark:bg-slate-900/90; }
+  .chip { @apply shrink-0 rounded-full border border-black/10 bg-white/85 px-3.5 py-2 text-sm font-medium backdrop-blur transition active:scale-95 dark:border-white/15 dark:bg-slate-800/85; }
+  .chip-on { @apply !border-transparent !bg-accent !text-slate-950; }
+  .opt { @apply min-w-[4.5rem] flex-1 rounded-xl border border-black/10 bg-black/5 px-2 py-3 text-sm font-semibold transition active:scale-95 dark:border-white/15 dark:bg-white/5; }
+  .opt-on { @apply !border-transparent !bg-accent !text-slate-950; }
+  .inp { @apply w-full rounded-xl border border-black/10 bg-black/5 px-3 py-3 text-base outline-none focus:border-accent dark:border-white/15 dark:bg-white/5; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.dark .leaflet-container { background: #15111f; }
+.dark .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6); }
+.devmode.leaflet-grab, .devmode .leaflet-interactive { cursor: crosshair; }
+.leaflet-bottom { margin-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+
+.sheet { animation: up 0.22s ease-out; }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+.me { position: relative; display: block; width: 18px; height: 18px; }
+.me::before, .me::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #3b82f6; }
+.me::before { border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); z-index: 1; }
+.me::after { animation: pulse 1.8s ease-out infinite; }
+@keyframes pulse { from { transform: scale(1); opacity: 0.6; } to { transform: scale(3.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .me::after { animation: none; } }

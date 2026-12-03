@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Flushr App Icon">
+  
+  <rect x="10" y="10" width="180" height="180" rx="42" fill="#F0709B" />
+
+  
+  <path d="M100 40 C75.7 40 56 59.7 56 84 C56 114 100 162 100 162 C100 162 144 114 144 84 C144 59.7 124.3 40 100 40 Z" fill="#FFFFFF" />
+
+  
+  <path d="M100 58 A26 26 0 0 0 100 110 A13 13 0 0 0 100 84 A13 13 0 0 1 100 58 Z" fill="#F0709B" />
+
+  
+  <path d="M109 60 A26 26 0 0 1 109 108 A11 24 0 0 0 109 60 Z" fill="#F0709B" />
+</svg>
